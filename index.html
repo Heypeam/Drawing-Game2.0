@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎨 ArtGuess — วาดแล้วเดา</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+  <!-- Grain overlay -->
+  <div class="grain"></div>
+
+  <!-- Floating ink blobs -->
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <!-- ===== LOBBY SCREEN ===== -->
+  <div id="screen-lobby" class="screen active">
+    <div class="lobby-center">
+      <div class="logo-wrap">
+        <span class="logo-brush">🖌️</span>
+        <h1 class="logo-title">ArtGuess</h1>
+        <p class="logo-sub">วาดรูป · เดารูป · มีสนุก</p>
+      </div>
+      <div class="lobby-cards">
+        <div class="card" id="card-create">
+          <div class="card-icon">✦</div>
+          <h2>สร้างห้อง</h2>
+          <p>เป็นเจ้าบ้าน เลือกคำ และเริ่มเกม</p>
+          <button class="btn btn-primary" onclick="createRoom()">สร้างเลย</button>
+        </div>
+        <div class="card" id="card-join">
+          <div class="card-icon">◈</div>
+          <h2>เข้าห้อง</h2>
+          <p>ใส่รหัสห้อง 4 หลัก แล้วเข้าร่วม</p>
+          <div class="input-group">
+            <input id="join-code" type="text" maxlength="4" placeholder="XXXX" oninput="this.value=this.value.toUpperCase()" />
+            <input id="join-name" type="text" placeholder="ชื่อของคุณ" />
+            <button class="btn btn-secondary" onclick="joinRoom()">เข้าเกม</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ROOM SCREEN (Host waiting) ===== -->
+  <div id="screen-room" class="screen">
+    <div class="room-layout">
+      <div class="room-info">
+        <div class="room-badge">
+          <span class="room-label">รหัสห้อง</span>
+          <span class="room-code" id="room-code-display">----</span>
+        </div>
+        <div id="qr-container"></div>
+        <div class="room-url-hint">แสกน QR เพื่อเข้าห้อง</div>
+        <div class="players-list">
+          <h3>ผู้เล่นในห้อง (<span id="player-count">0</span>)</h3>
+          <ul id="players-ul"></ul>
+        </div>
+        <button class="btn btn-primary wide" onclick="startGame()" id="start-btn" disabled>
+          เริ่มเกม (ต้องการ 2+ คน)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== DRAW SCREEN ===== -->
+  <div id="screen-draw" class="screen">
+    <div class="game-header">
+      <div class="timer-wrap">
+        <svg class="timer-ring" width="60" height="60">
+          <circle cx="30" cy="30" r="26" class="ring-bg"/>
+          <circle cx="30" cy="30" r="26" class="ring-fg" id="ring-fg"/>
+        </svg>
+        <span id="draw-timer" class="timer-num">120</span>
+      </div>
+      <div class="phase-label">🖌️ กำลังวาด</div>
+      <div class="word-box">
+        วาด: <strong id="draw-word">---</strong>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="game-canvas" width="800" height="500"></canvas>
+      <div class="canvas-mask" id="canvas-mask">
+        <p>รอศิลปินวาดรูป...</p>
+        <div class="spinner"></div>
+      </div>
+    </div>
+
+    <div class="toolbar" id="draw-toolbar">
+      <div class="tool-group">
+        <label>สี</label>
+        <input type="color" id="color-pick" value="#1a1a1a" />
+      </div>
+      <div class="tool-group">
+        <label>ขนาด</label>
+        <input type="range" id="brush-size" min="2" max="40" value="8" />
+      </div>
+      <div class="tool-group tools-btns">
+        <button class="tool-btn active" id="tool-pen" onclick="setTool('pen')" title="ปากกา">✏️</button>
+        <button class="tool-btn" id="tool-eraser" onclick="setTool('eraser')" title="ยางลบ">🧹</button>
+        <button class="tool-btn" onclick="clearCanvas()" title="ล้างทั้งหมด">🗑️</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== GUESS SCREEN ===== -->
+  <div id="screen-guess" class="screen">
+    <div class="game-header">
+      <div class="timer-wrap">
+        <svg class="timer-ring" width="60" height="60">
+          <circle cx="30" cy="30" r="26" class="ring-bg"/>
+          <circle cx="30" cy="30" r="26" class="ring-fg" id="guess-ring-fg"/>
+        </svg>
+        <span id="guess-timer" class="timer-num">180</span>
+      </div>
+      <div class="phase-label">🔍 ช่วงเดา</div>
+      <div class="hint-box">
+        <span id="hint-display">_ _ _ _ _</span>
+      </div>
+    </div>
+
+    <div class="guess-layout">
+      <canvas id="guess-canvas" width="800" height="500"></canvas>
+      <div class="chat-panel">
+        <div class="chat-log" id="chat-log"></div>
+        <div class="chat-input-row">
+          <input id="guess-input" type="text" placeholder="พิมพ์คำเดา..." onkeydown="if(event.key==='Enter')sendGuess()" />
+          <button class="btn btn-accent" onclick="sendGuess()">ส่ง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== RESULT SCREEN ===== -->
+  <div id="screen-result" class="screen">
+    <div class="result-center">
+      <div class="result-art">🎭</div>
+      <h2 class="result-title">จบแล้ว!</h2>
+      <p class="result-word">คำตอบคือ: <strong id="result-word-display">---</strong></p>
+      <div class="scoreboard" id="scoreboard"></div>
+      <button class="btn btn-primary" onclick="goLobby()">กลับหน้าแรก</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script src="game.js"></script>
+</body>
+</html>
